@@ -10,6 +10,7 @@ from marshmallow import ValidationError
 
 from . import bus, debian, download, schema
 from .context import Context
+from .credentials import hide_options_credentials
 from .exceptions import (
     CommandExecutionFailed,
     DependencyAlreadyInstalledException,
@@ -123,7 +124,7 @@ class PackageAndInstallTask:
             )
             error_id = f'{step.replace(" ", "-")}-error'
             message = f'{step.capitalize()} Error'
-            details = {'install_options': dict(ctx.install_options)}
+            details = {'install_options': hide_options_credentials(ctx.install_options)}
             self._publisher.install_error(ctx, error_id, message, details=details)
             self._builder.clean(ctx)
 
