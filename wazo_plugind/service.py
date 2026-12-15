@@ -1,10 +1,11 @@
-# Copyright 2017-2023 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2017-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import logging
 
 from . import db
 from .context import Context
+from .credentials import hide_options_credentials
 from .exceptions import PluginNotFoundException
 from .helpers import WazoVersionFinder, exec_and_log
 from .tasks import PackageAndInstallTask, UninstallTask
@@ -53,7 +54,12 @@ class PluginService:
             install_params=params,
             wazo_version=wazo_version,
         )
-        ctx.log(logger.info, 'installing %s with params %s...', options, params)
+        ctx.log(
+            logger.info,
+            'installing %s with params %s...',
+            hide_options_credentials(options),
+            params,
+        )
         self._executor.submit(task.execute, ctx)
         return ctx.uuid
 
