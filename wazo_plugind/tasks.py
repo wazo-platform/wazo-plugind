@@ -1,4 +1,4 @@
-# Copyright 2017-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2017-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import logging
@@ -10,6 +10,7 @@ from marshmallow import ValidationError
 
 from . import bus, debian, download, schema
 from .context import Context
+from .credentials import hide_options_credentials
 from .exceptions import (
     CommandExecutionFailed,
     DependencyAlreadyInstalledException,
@@ -112,8 +113,6 @@ class PackageAndInstallTask:
             self._publisher.install(ctx, 'completed')
         except PluginValidationException as e:
             ctx.log(logger.info, 'Plugin validation exception %s', e.details)
-            details = dict(e.details)
-            details['install_options'] = dict(ctx.install_options)
             self._publisher.install_error(ctx, e.error_id, e.message, details=e.details)
         except DependencyAlreadyInstalledException:
             self._builder.clean(ctx)
@@ -125,7 +124,7 @@ class PackageAndInstallTask:
             )
             error_id = f'{step.replace(" ", "-")}-error'
             message = f'{step.capitalize()} Error'
-            details = {'install_options': dict(ctx.install_options)}
+            details = {'install_options': hide_options_credentials(ctx.install_options)}
             self._publisher.install_error(ctx, error_id, message, details=details)
             self._builder.clean(ctx)
 

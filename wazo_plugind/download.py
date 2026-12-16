@@ -1,4 +1,4 @@
-# Copyright 2017-2023 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2017-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import logging
@@ -7,6 +7,7 @@ import os
 from marshmallow import ValidationError
 
 from . import db
+from .credentials import git_url_redactor, hide_options_credentials
 from .db import PluginDB
 from .exceptions import (
     DependencyAlreadyInstalledException,
@@ -29,9 +30,12 @@ class _GitDownloader:
 
         cmd = ['git', 'clone', '--branch', ref, '--depth', '1', url, filename]
 
-        proc = exec_and_log(logger.debug, logger.error, cmd)
-        if proc.returncode:
-            raise Exception(f'Download failed {url}')
+        exec_and_log(
+            logger.debug,
+            logger.error,
+            cmd,
+            redact=git_url_redactor(url),
+        )
 
         return ctx.with_fields(download_path=filename)
 
@@ -49,7 +53,7 @@ class _MarketDownloader:
             ctx.log(
                 logger.debug,
                 'Ignoring dependency not upgradable: %s',
-                ctx.install_options,
+                hide_options_credentials(ctx.install_options),
             )
             raise DependencyAlreadyInstalledException()
 

@@ -615,6 +615,53 @@ class TestPluginInstallation(BaseIntegrationTest):
 
         until.assert_(assert_received, events, tries=5)
 
+    def test_git_url_password_is_not_logged(self):
+        self._assert_git_url_credentials_hidden(
+            'https://user:s3cr3t-password@plugind-test.invalid/repo.git',
+            secret='s3cr3t-password',
+            logged_url='https://***@plugind-test.invalid/repo.git',
+        )
+
+    def test_git_url_token_is_not_logged(self):
+        self._assert_git_url_credentials_hidden(
+            'https://s3cr3t-token@plugind-test.invalid/repo.git',
+            secret='s3cr3t-token',
+            logged_url='https://***@plugind-test.invalid/repo.git',
+        )
+
+    def test_malformed_git_url_is_not_logged(self):
+        self._assert_git_url_credentials_hidden(
+            'https://user:m4lf0rm3d/password@plugind-test.invalid/repo.git',
+            secret='m4lf0rm3d',
+            logged_url='<redacted url>',
+        )
+
+    def test_git_url_with_hash_in_credentials_is_not_logged(self):
+        self._assert_git_url_credentials_hidden(
+            'https://h4sh-t0ken#x@plugind-test.invalid/repo.git',
+            secret='h4sh-t0ken',
+            logged_url='<redacted url>',
+        )
+
+    def _assert_git_url_credentials_hidden(self, url, secret, logged_url):
+        events = self.bus.accumulator(headers={'name': 'plugin_install_progress'})
+
+        result = self.install_plugin(url=url, method='git')
+
+        def error_received():
+            assert_that(
+                events.accumulate(),
+                has_item(
+                    has_entries(data=has_entries(uuid=result['uuid'], status='error'))
+                ),
+            )
+
+        until.assert_(error_received, tries=10)
+
+        logs = self.service_logs('plugind')
+        assert_that(logs, not_(contains_string(secret)))
+        assert_that(logs, contains_string(logged_url))
+
     def test_that_uninstalling_an_uninstalled_plugin_returns_404(self):
         assert_that(
             calling(self.uninstall_plugin).with_args(

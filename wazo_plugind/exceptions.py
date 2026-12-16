@@ -1,16 +1,12 @@
-# Copyright 2017-2023 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2017-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from xivo.rest_api_helpers import APIException
 
 
 class CommandExecutionFailed(Exception):
-    def __init__(self, command, return_code):
-        self._command = command
-        self._return_code = return_code
-
-    def __str__(self):
-        return f'{self._command} returned {self._return_code}'
+    def __init__(self, command: str, return_code: int) -> None:
+        super().__init__(f'{command} returned {return_code}')
 
 
 class UnsupportedDownloadMethod(APIException):
