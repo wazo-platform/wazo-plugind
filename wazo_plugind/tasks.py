@@ -1,4 +1,4 @@
-# Copyright 2017-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2017-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import logging
@@ -112,8 +112,6 @@ class PackageAndInstallTask:
             self._publisher.install(ctx, 'completed')
         except PluginValidationException as e:
             ctx.log(logger.info, 'Plugin validation exception %s', e.details)
-            details = dict(e.details)
-            details['install_options'] = dict(ctx.install_options)
             self._publisher.install_error(ctx, e.error_id, e.message, details=e.details)
         except DependencyAlreadyInstalledException:
             self._builder.clean(ctx)

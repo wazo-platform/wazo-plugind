@@ -1,4 +1,4 @@
-# Copyright 2017-2023 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2017-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import logging
@@ -29,9 +29,7 @@ class _GitDownloader:
 
         cmd = ['git', 'clone', '--branch', ref, '--depth', '1', url, filename]
 
-        proc = exec_and_log(logger.debug, logger.error, cmd)
-        if proc.returncode:
-            raise Exception(f'Download failed {url}')
+        exec_and_log(logger.debug, logger.error, cmd)
 
         return ctx.with_fields(download_path=filename)
 
