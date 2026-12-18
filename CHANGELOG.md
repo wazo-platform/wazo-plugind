@@ -4,6 +4,8 @@
 
 * A plugin package can now be removed and purged even when its rules file is missing or a
   rules action fails. See the 27.01 upgrade notes to purge packages built by earlier versions.
+* The generated `prerm` of a plugin package now runs `py3clean`, so removing the plugin no
+  longer leaves its directory behind.
 
 ## 26.11
 

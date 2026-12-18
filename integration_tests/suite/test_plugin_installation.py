@@ -1169,6 +1169,19 @@ class TestPluginRemovalWithBrokenRules(BaseIntegrationTest):
         assert_that(self.purge_debian_package(package), equal_to(0))
         assert_that(self.debian_package_status(package), none())
 
+    def test_that_removing_a_plugin_cleans_its_python_bytecode(self):
+        package = 'wazo-plugind-py-bytecode-plugindtests'
+        module_dir = '/usr/lib/plugindtests-py-bytecode'
+        self.addCleanup(self.purge_debian_package, package)
+        self.install_plugin(
+            url='file:///data/git/py_bytecode', method='git', _async=False
+        )
+        assert_that(self.exists_in_container(f'{module_dir}/__pycache__'), is_(True))
+
+        self._assert_uninstall_completes('plugindtests', 'py-bytecode')
+
+        assert_that(self.exists_in_container(module_dir), is_(False))
+
     def _assert_uninstall_completes(self, namespace, name):
         events = self.bus.accumulator(headers={'name': 'plugin_uninstall_progress'})
 
