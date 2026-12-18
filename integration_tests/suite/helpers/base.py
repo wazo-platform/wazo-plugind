@@ -269,6 +269,11 @@ class BaseIntegrationTest(AssetLaunchingTestCase):
         )
         return output.strip() or None
 
+    def purge_debian_package(self, package):
+        return super().docker_exec(
+            ['dpkg', '--purge', package], return_attr='returncode'
+        )
+
     def _make_http_request(
         self, verb: str, endpoint: str, body: str | None, headers: dict = None
     ):

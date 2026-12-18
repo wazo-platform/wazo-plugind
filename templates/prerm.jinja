@@ -5,10 +5,13 @@ set -e
 RULEFILE={{ rules_path }}
 BACKUP_RULES_FILE={{ backup_rules_path }}
 
+# Removal must always be possible: rules failures are reported but not fatal.
 case "$1" in
     remove)
-        cp "${RULEFILE}" "${BACKUP_RULES_FILE}"
-        "${RULEFILE}" uninstall
+        cp -f "${RULEFILE}" "${BACKUP_RULES_FILE}" \
+            || echo "warning: could not back up ${RULEFILE}" >&2
+        "${RULEFILE}" uninstall \
+            || echo "warning: plugin uninstall failed (exit $?), continuing" >&2
     ;;
 
     deconfigure|upgrade|failed-upgrade)

@@ -4,11 +4,16 @@ set -e
 
 RULES={{ backup_rules_path }}
 
+# Purge can run right after remove or long after it: each step must
+# succeed whether the other one ran or not.
 case "$1" in
-    purge|remove)
+    remove)
         {%- if plugin_format_version|default(0) > 0 %}
-        "${RULES}" postrm
-        {% endif %}
+        "${RULES}" postrm \
+            || echo "warning: plugin postrm failed (exit $?), continuing" >&2
+        {%- endif %}
+        ;;
+    purge)
         rm -f "${RULES}"
         ;;
     upgrade|failed-upgrade|abort-install|abort-upgrade)
