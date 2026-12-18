@@ -1,5 +1,12 @@
 # Changelog
 
+## 27.01
+
+* A plugin package can now be removed and purged even when its rules file is missing or a
+  rules action fails. See the 27.01 upgrade notes to purge packages built by earlier versions.
+* The generated `prerm` of a plugin package now runs `py3clean`, so removing the plugin no
+  longer leaves its directory behind.
+
 ## 26.11
 
 * Validation errors for `min_wazo_version` and `max_wazo_version` now use `constraint_id` `min_wazo_version` / `max_wazo_version` (previously `range`), and the `constraint` holds the plugin bound and the `current` Wazo version.

@@ -1,0 +1,31 @@
+#!/bin/sh
+# Copyright 2026 The Wazo Authors  (see the AUTHORS file)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+MODULE_DIR="/usr/lib/plugindtests-py-bytecode"
+
+case "$1" in
+    build)
+        echo "Building..."
+        ;;
+    package)
+        echo "Packaging..."
+        mkdir -p "${pkgdir}${MODULE_DIR}"
+        echo 'VALUE = 1' > "${pkgdir}${MODULE_DIR}/bytecode_module.py"
+        ;;
+    install)
+        echo "Installing..."
+        env -u PYTHONDONTWRITEBYTECODE python3 -c \
+            "import sys; sys.path.insert(0, '${MODULE_DIR}'); import bytecode_module"
+        ;;
+    uninstall)
+        echo "Removing..."
+        ;;
+    postrm)
+        echo "Post removal..."
+        ;;
+    *)
+        echo "$0 called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
