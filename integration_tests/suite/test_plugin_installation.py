@@ -1076,3 +1076,64 @@ class TestPluginInstallation(BaseIntegrationTest):
 
     def test_that_empty_body_for_post_plugins_returns_400(self):
         self.assert_empty_body_returns_400([('post', 'plugins')])
+
+
+class TestPluginRemovalWithBrokenRules(BaseIntegrationTest):
+    asset = 'plugind_only'
+
+    def test_that_a_plugin_with_a_failing_install_can_be_removed(self):
+        package = 'wazo-plugind-broken-install-plugindtests'
+        events = self.bus.accumulator(headers={'name': 'plugin_install_progress'})
+
+        result = self.install_plugin(
+            url='file:///data/git/broken_install', method='git', _async=False
+        )
+
+        def assert_install_failed(bus_accumulator):
+            assert_that(
+                bus_accumulator.accumulate(with_headers=True),
+                has_item(
+                    has_entries(
+                        message=has_entries(
+                            data=has_entries(
+                                uuid=result['uuid'],
+                                status='error',
+                                errors=has_entries(error_id='installing-error'),
+                            )
+                        )
+                    )
+                ),
+            )
+
+        until.assert_(assert_install_failed, events, tries=5)
+        assert_that(
+            self.exists_in_container('/tmp/results/install_attempted'), is_(True)
+        )
+        assert_that(self.debian_package_status(package), equal_to('half-configured'))
+
+        self._assert_uninstall_completes('plugindtests', 'broken-install')
+
+        assert_that(
+            self.exists_in_container('/tmp/results/uninstall_success'), is_(True)
+        )
+        assert_that(self.exists_in_container('/tmp/results/postrm_success'), is_(True))
+        assert_that(self.debian_package_status(package), equal_to('config-files'))
+
+    def _assert_uninstall_completes(self, namespace, name):
+        events = self.bus.accumulator(headers={'name': 'plugin_uninstall_progress'})
+
+        result = self.uninstall_plugin(namespace=namespace, name=name, _async=False)
+
+        def assert_completed(bus_accumulator):
+            assert_that(
+                bus_accumulator.accumulate(with_headers=True),
+                has_item(
+                    has_entries(
+                        message=has_entries(
+                            data=has_entries(uuid=result['uuid'], status='completed')
+                        )
+                    )
+                ),
+            )
+
+        until.assert_(assert_completed, events, tries=5)
