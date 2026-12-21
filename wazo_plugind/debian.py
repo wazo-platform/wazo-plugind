@@ -1,4 +1,4 @@
-# Copyright 2017-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2017-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import logging
@@ -93,6 +93,9 @@ class Generator:
             'rules_path': self._generate_rules_path(ctx),
             'backup_rules_path': self._generate_backup_rules_path(ctx),
             'debian_package_section': self._section,
+            'debian_package_name': self._debian_package_name_fmt.format(
+                name=ctx.name, namespace=ctx.namespace
+            ),
         }
         return ctx.with_fields(template_context=template_context)
 

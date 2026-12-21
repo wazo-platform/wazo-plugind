@@ -1,0 +1,33 @@
+#!/bin/sh
+# Copyright 2026 The Wazo Authors  (see the AUTHORS file)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+RESULTS="/tmp/results"
+
+case "$1" in
+    build)
+        echo "Building..."
+        ;;
+    package)
+        echo "Packaging..."
+        ;;
+    install)
+        echo "Installing..."
+        mkdir -p "${RESULTS}"
+        echo '1' > "${RESULTS}/install_attempted"
+        exit 1
+        ;;
+    uninstall)
+        echo "Removing..."
+        mkdir -p "${RESULTS}"
+        echo '1' > "${RESULTS}/uninstall_success"
+        ;;
+    postrm)
+        mkdir -p "${RESULTS}"
+        echo '1' > "${RESULTS}/postrm_success"
+        ;;
+    *)
+        echo "$0 called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac

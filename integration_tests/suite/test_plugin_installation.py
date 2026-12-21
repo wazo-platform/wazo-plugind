@@ -17,6 +17,7 @@ from hamcrest import (
     has_length,
     has_property,
     is_,
+    none,
     not_,
 )
 from requests import HTTPError
@@ -25,6 +26,8 @@ from wazo_test_helpers.hamcrest.raises import raises
 from wazo_test_helpers.hamcrest.uuid_ import uuid_
 
 from .helpers.base import BaseIntegrationTest, autoremove
+
+BACKUP_RULES_DIR = '/var/lib/wazo-plugind/rules'
 
 
 class TestPluginList(BaseIntegrationTest):
@@ -420,6 +423,15 @@ class TestPluginInstallation(BaseIntegrationTest):
 
         assert_that(postinst_success_exists, equal_to(False))
         assert_that(postrm_success_exists, equal_to(True))
+
+        package = 'wazo-plugind-postrm-plugindtests'
+        backup_rules = f'{BACKUP_RULES_DIR}/rules.postrm.plugindtests'
+        assert_that(self.debian_package_status(package), equal_to('config-files'))
+        assert_that(self.exists_in_container(backup_rules), is_(True))
+
+        assert_that(self.purge_debian_package(package), equal_to(0))
+        assert_that(self.debian_package_status(package), none())
+        assert_that(self.exists_in_container(backup_rules), is_(False))
 
     def test_that_installing_twice_completes_without_reinstalling(self):
         self.install_plugin(url='file:///data/git/repo2', method='git', _async=False)
@@ -1076,3 +1088,115 @@ class TestPluginInstallation(BaseIntegrationTest):
 
     def test_that_empty_body_for_post_plugins_returns_400(self):
         self.assert_empty_body_returns_400([('post', 'plugins')])
+
+
+class TestPluginRemovalWithBrokenRules(BaseIntegrationTest):
+    asset = 'plugind_only'
+
+    def test_that_a_plugin_with_a_failing_install_can_be_removed(self):
+        package = 'wazo-plugind-broken-install-plugindtests'
+        events = self.bus.accumulator(headers={'name': 'plugin_install_progress'})
+
+        result = self.install_plugin(
+            url='file:///data/git/broken_install', method='git', _async=False
+        )
+
+        def assert_install_failed(bus_accumulator):
+            assert_that(
+                bus_accumulator.accumulate(with_headers=True),
+                has_item(
+                    has_entries(
+                        message=has_entries(
+                            data=has_entries(
+                                uuid=result['uuid'],
+                                status='error',
+                                errors=has_entries(error_id='installing-error'),
+                            )
+                        )
+                    )
+                ),
+            )
+
+        until.assert_(assert_install_failed, events, tries=5)
+        assert_that(
+            self.exists_in_container('/tmp/results/install_attempted'), is_(True)
+        )
+        assert_that(self.debian_package_status(package), equal_to('half-configured'))
+
+        self._assert_uninstall_completes('plugindtests', 'broken-install')
+
+        assert_that(
+            self.exists_in_container('/tmp/results/uninstall_success'), is_(True)
+        )
+        assert_that(self.exists_in_container('/tmp/results/postrm_success'), is_(True))
+        assert_that(self.debian_package_status(package), equal_to('config-files'))
+
+    def test_that_failing_uninstall_and_postrm_do_not_block_removal_and_purge(self):
+        package = 'wazo-plugind-broken-removal-plugindtests'
+        backup_rules = f'{BACKUP_RULES_DIR}/rules.broken-removal.plugindtests'
+        self.addCleanup(self.purge_debian_package, package)
+        self.install_plugin(
+            url='file:///data/git/broken_removal', method='git', _async=False
+        )
+        assert_that(self.debian_package_status(package), equal_to('installed'))
+
+        self._assert_uninstall_completes('plugindtests', 'broken-removal')
+
+        assert_that(
+            self.exists_in_container('/tmp/results/uninstall_attempted'), is_(True)
+        )
+        assert_that(
+            self.exists_in_container('/tmp/results/postrm_attempted'), is_(True)
+        )
+        assert_that(self.debian_package_status(package), equal_to('config-files'))
+        assert_that(self.exists_in_container(backup_rules), is_(True))
+
+        assert_that(self.purge_debian_package(package), equal_to(0))
+        assert_that(self.debian_package_status(package), none())
+        assert_that(self.exists_in_container(backup_rules), is_(False))
+
+    def test_that_a_plugin_with_a_missing_rules_file_can_be_removed_and_purged(self):
+        package = 'wazo-plugind-postrm-plugindtests'
+        rules = '/usr/lib/wazo-plugind/plugins/plugindtests/postrm/wazo/rules'
+        self.addCleanup(self.purge_debian_package, package)
+        self.install_plugin(url='file:///data/git/postrm', method='git', _async=False)
+        self.docker_exec(['rm', '-f', rules])
+        assert_that(self.exists_in_container(rules), is_(False))
+
+        self._assert_uninstall_completes('plugindtests', 'postrm')
+
+        assert_that(self.debian_package_status(package), equal_to('config-files'))
+        assert_that(self.purge_debian_package(package), equal_to(0))
+        assert_that(self.debian_package_status(package), none())
+
+    def test_that_removing_a_plugin_cleans_its_python_bytecode(self):
+        package = 'wazo-plugind-py-bytecode-plugindtests'
+        module_dir = '/usr/lib/plugindtests-py-bytecode'
+        self.addCleanup(self.purge_debian_package, package)
+        self.install_plugin(
+            url='file:///data/git/py_bytecode', method='git', _async=False
+        )
+        assert_that(self.exists_in_container(f'{module_dir}/__pycache__'), is_(True))
+
+        self._assert_uninstall_completes('plugindtests', 'py-bytecode')
+
+        assert_that(self.exists_in_container(module_dir), is_(False))
+
+    def _assert_uninstall_completes(self, namespace, name):
+        events = self.bus.accumulator(headers={'name': 'plugin_uninstall_progress'})
+
+        result = self.uninstall_plugin(namespace=namespace, name=name, _async=False)
+
+        def assert_completed(bus_accumulator):
+            assert_that(
+                bus_accumulator.accumulate(with_headers=True),
+                has_item(
+                    has_entries(
+                        message=has_entries(
+                            data=has_entries(uuid=result['uuid'], status='completed')
+                        )
+                    )
+                ),
+            )
+
+        until.assert_(assert_completed, events, tries=5)
